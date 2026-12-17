@@ -1,0 +1,37 @@
+name: Daily summary
+
+on:
+  schedule:
+    # Cron is UTC: 07:17 Paris in winter, 08:17 in summer. Off the round
+    # hour because GitHub delays schedule triggers most around :00.
+    - cron: "17 6 * * *"
+  workflow_dispatch: {}
+
+# actions: write is only for the keepalive step below.
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/daily-summary.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SUMMARY_TIMEZONE: Europe/Paris
+          DASHBOARD_URL: https://esp32-temp-humid-logger-dashboard.vercel.app
+      # Same 60-day inactivity keepalive as stale-check.yml (GitHub disables
+      # each scheduled workflow on its own).
+      - name: Keep the schedule alive
+        if: always()
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily-summary.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -7,16 +7,16 @@ Overview
 An ESP32 reads a DHT22 temperature/humidity sensor every minute, and also
 picks up the broadcasts of a nearby ThermoPro TP357 Bluetooth sensor. Both
 readings go straight into a Supabase (Postgres) table, which a Next.js
-dashboard on Vercel reads. A GitHub Actions job sends a Telegram message when
-the station goes quiet.
+dashboard on Vercel reads. GitHub Actions jobs send a Telegram message when
+the station goes quiet, plus a short summary of the previous day each morning.
 
 - `firmware/`: ESP32 Arduino sketch. Posts each reading to Supabase over
   HTTPS with the insert-only anon key, and accepts password-protected
   over-the-air updates.
 - `dashboard-web/`: Next.js app, deployed to Vercel. Server-side API routes
   read Supabase (and, optionally, Open-Meteo); the page renders the charts.
-- `scripts/`: the Supabase schema, the Telegram stale-check, and the firmware
-  build wrapper.
+- `scripts/`: the Supabase schema, the Telegram stale-check and daily summary,
+  and the firmware build wrapper.
 
 Until November 2026 the firmware also sent every reading to a Google Sheet
 through Google Forms, which the dashboard could fall back to. The history
@@ -134,6 +134,20 @@ which resets the timer. Each run also records a heartbeat
 (`alert_state.last_checked_at`), and the dashboard shows a warning banner if
 the check hasn't run for 6 hours, so a stopped schedule doesn't go
 unnoticed.
+
+### 5. Daily Telegram summary
+
+`.github/workflows/daily-summary.yml` runs `scripts/daily-summary.mjs` at
+about 07:17 Paris time (08:17 in summer). It uses the same four secrets and
+sends the previous calendar day's lowest and highest temperature (with the
+times) and humidity for each sensor, plus outdoor from Open-Meteo through the
+dashboard's `/api/weather/history`. If a sensor logged under 95% of the
+day's minutes, or went 5 minutes or more without a reading, the message also
+shows how complete the day was and the longest gap.
+
+Run `gh workflow run daily-summary.yml` to get one now. To preview the
+message without sending it, load `dashboard-web/.env.local` and run
+`DRY_RUN=1 node scripts/daily-summary.mjs`.
 
 Firmware Workflow
 -----------------
